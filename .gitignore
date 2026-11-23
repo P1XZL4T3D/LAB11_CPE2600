@@ -1,0 +1,24 @@
+# Object files
+*.o
+
+# Executables
+mandel
+mandelmovie
+
+# Generated Mandelbrot frames
+mandel*.jpg
+
+# Mac/Linux editor files
+*~
+.DS_Store
+
+# VS Code
+.vscode/
+
+# Core dumps
+core
+core.*
+
+# Temporary files
+*.tmp
+*.swp
