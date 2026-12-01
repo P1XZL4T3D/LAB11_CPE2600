@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <unistd.h>
 #include "jpegrw.h"
+#include <pthread.h>
 
 /* local routines */
 static int iteration_to_color(int iters, int max);
@@ -20,8 +21,26 @@ static void compute_image(imgRawImage *img,
                           double xmax,
                           double ymin,
                           double ymax,
-                          int max);
+                          int max,
+                          int num_threads);
 static void show_help();
+
+typedef struct
+{
+    imgRawImage *img;
+
+    double xmin;
+    double xmax;
+
+    double ymin;
+    double ymax;
+
+    int max;
+
+    int start_row;
+    int end_row;
+
+} thread_data;
 
 int main(int argc, char *argv[])
 {
@@ -36,8 +55,9 @@ int main(int argc, char *argv[])
     int image_width = 1000;
     int image_height = 1000;
     int max = 1000;
+    int threads = 1;
 
-    while ((c = getopt(argc, argv, "x:y:s:W:H:m:o:h")) != -1)
+    while ((c = getopt(argc, argv, "x:y:s:W:H:m:o:t:h")) != -1)
     {
         switch (c)
         {
@@ -72,6 +92,13 @@ int main(int argc, char *argv[])
             case 'h':
                 show_help();
                 return 0;
+            case 't':
+                threads = atoi(optarg);
+                if(threads < 1)
+                    threads = 1;
+                if(threads > 20)
+                    threads = 20;
+                break;
         }
     }
 
@@ -85,7 +112,7 @@ int main(int argc, char *argv[])
 
     setImageCOLOR(img, 0);
 
-    compute_image(img, xcenter - xscale / 2, xcenter + xscale / 2, ycenter - yscale / 2, ycenter + yscale / 2, max);
+    compute_image(img, xcenter - xscale / 2, xcenter + xscale / 2, ycenter - yscale / 2, ycenter + yscale / 2, max, threads);
 
     storeJpegImageFile(img, outfile);
 
@@ -116,22 +143,101 @@ int iterations_at_point(double x, double y, int max){
     return iter;
 }
 
+void *compute_region(void *arg)
+{
+    thread_data *data =
+        (thread_data *)arg;
+
+    int width =
+        data->img->width;
+
+    int height =
+        data->img->height;
+
+    for(int j = data->start_row;
+        j < data->end_row;
+        j++)
+    {
+        for(int i = 0;
+            i < width;
+            i++)
+        {
+            double x =
+                data->xmin +
+                i *
+                (data->xmax -
+                 data->xmin)
+                / width;
+
+            double y =
+                data->ymin +
+                j *
+                (data->ymax -
+                 data->ymin)
+                / height;
+
+            int iters =
+                iterations_at_point(
+                    x,
+                    y,
+                    data->max);
+
+            setPixelCOLOR(
+                data->img,
+                i,
+                j,
+                iteration_to_color(
+                    iters,
+                    data->max));
+        }
+    }
+
+    return NULL;
+}
+
 /*
  * Compute an entire Mandelbrot image.
  */
-void compute_image(imgRawImage *img, double xmin, double xmax, double ymin, double ymax, int max){
-    int width = img->width;
-    int height = img->height;
+void compute_image(imgRawImage *img, double xmin, double xmax, double ymin, double ymax, int max, int num_threads){
+    pthread_t tid[20];
 
-    for (int j = 0; j < height; j++){
-        for (int i = 0; i < width; i++){
-            double x = xmin + i * (xmax - xmin) / width;
-            double y = ymin + j * (ymax - ymin) / height;
+    thread_data td[20];
 
-            int iters = iterations_at_point(x, y, max);
+    int rows_per_thread =
+        img->height /
+        num_threads;
 
-            setPixelCOLOR(img, i, j, iteration_to_color(iters, max));
+    for(int i = 0; i < num_threads; i++){
+        td[i].img = img;
+
+        td[i].xmin = xmin;
+        td[i].xmax = xmax;
+
+        td[i].ymin = ymin;
+        td[i].ymax = ymax;
+
+        td[i].max = max;
+
+        td[i].start_row =
+            i * rows_per_thread;
+
+        if(i == num_threads - 1)
+        {
+            td[i].end_row =
+                img->height;
         }
+        else
+        {
+            td[i].end_row =
+                (i + 1) *
+                rows_per_thread;
+        }
+
+        pthread_create(&tid[i], NULL, compute_region, &td[i]);
+    }
+
+    for(int i = 0;i < num_threads; i++){
+        pthread_join(tid[i], NULL);
     }
 }
 

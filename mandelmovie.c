@@ -10,17 +10,21 @@
 #include <sys/wait.h>
 #include <math.h>
 
-#define NUM_FRAMES 50
+#define NUM_FRAMES 150
 
 int main(int argc, char *argv[]){
     int max_children = 1;
+    int threads = 1;
 
     int opt;
 
-    while((opt = getopt(argc, argv, "p:")) != -1){
+    while((opt = getopt(argc, argv, "p:t:")) != -1){
         switch(opt){
             case 'p':
                 max_children = atoi(optarg);
+                break;
+            case 't':
+                threads = atoi(optarg);
                 break;
         }
     }
@@ -35,14 +39,17 @@ int main(int argc, char *argv[]){
             if(pid == 0){
                 char filename[64];
                 char scale_str[64];
+                char thread_str[16];
 
                 sprintf(filename, "mandel%d.jpg", frame);
 
                 double scale = 4.0 * pow(0.90, frame);
 
+                sprintf(thread_str, "%d", threads);
+
                 sprintf(scale_str, "%lf", scale);
 
-                execl("./mandel", "./mandel", "-x", "-0.5", "-y", "0", "-s", scale_str, "-o", filename, NULL);
+                execl("./mandel", "./mandel", "-x", "-0.743643887037151", "-y", "0.131825904205330", "-s", scale_str, "-t", thread_str, "-o", filename, NULL);
 
                 perror("execl");
                 exit(1);

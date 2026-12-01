@@ -5,7 +5,7 @@ CFLAGS=-Wall -Werror -g
 all: mandel mandelmovie
 
 mandel: mandel.o jpegrw.o
-	$(CC) $(CFLAGS) -o mandel mandel.o jpegrw.o -ljpeg
+	$(CC) $(CFLAGS) -o mandel mandel.o jpegrw.o -ljpeg -lpthread
 
 mandelmovie: mandelmovie.o
 	$(CC) $(CFLAGS) -o mandelmovie mandelmovie.o -lm
